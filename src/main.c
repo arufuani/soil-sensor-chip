@@ -40,3 +40,4 @@ void chip_init(void) {
   chip->timer = timer_init(&cfg);
   timer_start(chip->timer, 10000, false);
 }
+//V2
