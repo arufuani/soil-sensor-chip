@@ -1,30 +1,26 @@
-// For information and examples see:
-// https://link.wokwi.com/custom-chips-alpha
-
 #include "wokwi-api.h"
-#include <stdio.h>
 #include <stdlib.h>
 
 typedef struct {
-  pin_t pin_in;
-  pin_t pin_out;
+  pin_t pin_ao;
+  uint32_t attr_moisture;
 } chip_state_t;
 
-static void chip_pin_change(void *user_data, pin_t pin, uint32_t value) {
-  chip_state_t *chip = (chip_state_t*)user_data;
-  printf("Pin change: %d %d\n", pin, value);
-  pin_write(chip->pin_out, !value);
+static void on_timer(void *user_data) {
+  chip_state_t *chip = (chip_state_t *)user_data;
+  float m = attr_read_float(chip->attr_moisture);
+
+  // Meniru sensor asli: tanah kering = tegangan tinggi
+  float volt = 5.0f * (100.0f - m) / 100.0f;
+  pin_dac_write(chip->pin_ao, volt);
 }
 
 void chip_init(void) {
   chip_state_t *chip = malloc(sizeof(chip_state_t));
-  chip->pin_in = pin_init("IN", INPUT);
-  chip->pin_out = pin_init("OUT", OUTPUT);
+  chip->pin_ao = pin_init("AO", ANALOG);
+  chip->attr_moisture = attr_init_float("moisture", 50.0f);
 
-  const pin_watch_config_t config = {
-    .edge = BOTH,
-    .pin_change = chip_pin_change,
-    .user_data = chip,
-  };
-  pin_watch(chip->pin_in, &config);
+  const timer_config_t cfg = { .callback = on_timer, .user_data = chip };
+  timer_t t = timer_init(&cfg);
+  timer_start(t, 50000, true);      // perbarui tiap 50 ms
 }
